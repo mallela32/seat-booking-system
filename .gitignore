@@ -1,0 +1,10 @@
+CLAUDE.md
+.claude/
+node_modules/
+dist/
+cdk.out/
+coverage/
+.env
+.env.*
+*.log
+.DS_Store
