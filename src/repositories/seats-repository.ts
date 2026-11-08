@@ -93,6 +93,7 @@ export class SeatsRepository {
             ExpressionAttributeValues: {
               ...condition.values,
               ':held': 'HELD',
+              ':holdId': input.holdId,
               ':userId': input.userId,
               ':expiresAt': expiresAt,
               ':zero': 0,
