@@ -1,3 +1,5 @@
+import { ZodError } from 'zod';
+
 export class AppError extends Error {
   constructor(
     readonly statusCode: number,
@@ -49,6 +51,12 @@ export function toHttpError(err: unknown): { statusCode: number; body: ErrorBody
     return {
       statusCode: err.statusCode,
       body: { error: { code: err.code, message: err.message } },
+    };
+  }
+  if (err instanceof ZodError) {
+    return {
+      statusCode: 400,
+      body: { error: { code: 'VALIDATION_ERROR', message: err.issues[0]?.message ?? 'Invalid request' } },
     };
   }
   return {

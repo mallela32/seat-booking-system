@@ -1,3 +1,4 @@
+import { APIGatewayProxyEventHeaders } from 'aws-lambda';
 import { toHttpError } from './errors';
 
 export interface HttpResponse {
@@ -15,4 +16,16 @@ export function json(statusCode: number, payload: unknown): HttpResponse {
 export function errorResponse(err: unknown): HttpResponse {
   const { statusCode, body } = toHttpError(err);
   return json(statusCode, body);
+}
+
+export function getHeader(
+  headers: APIGatewayProxyEventHeaders | undefined,
+  name: string,
+): string | undefined {
+  if (!headers) return undefined;
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === lower) return value;
+  }
+  return undefined;
 }

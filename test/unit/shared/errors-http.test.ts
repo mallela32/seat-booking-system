@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   ForbiddenError,
   HoldExpiredError,
@@ -7,7 +8,7 @@ import {
   ValidationError,
   toHttpError,
 } from '../../../src/shared/errors';
-import { errorResponse, json } from '../../../src/shared/http';
+import { errorResponse, getHeader, json } from '../../../src/shared/http';
 
 describe('toHttpError', () => {
   it.each([
@@ -32,6 +33,15 @@ describe('toHttpError', () => {
     expect(r.statusCode).toBe(500);
     expect(r.body.error.message).not.toContain('secret');
   });
+  it('maps a ZodError to a 400 VALIDATION_ERROR', () => {
+    const schema = z.object({ seatId: z.string().min(1) });
+    const result = schema.safeParse({ seatId: '' });
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const r = toHttpError(result.error);
+    expect(r.statusCode).toBe(400);
+    expect(r.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
 
 describe('http helpers', () => {
@@ -43,5 +53,15 @@ describe('http helpers', () => {
   });
   it('errorResponse uses mapper', () => {
     expect(errorResponse(new NotFoundError('n')).statusCode).toBe(404);
+  });
+});
+
+describe('getHeader', () => {
+  it('finds a header case-insensitively', () => {
+    expect(getHeader({ 'X-User-Id': 'u1' }, 'x-user-id')).toBe('u1');
+  });
+  it('returns undefined when missing or headers absent', () => {
+    expect(getHeader({}, 'x-user-id')).toBeUndefined();
+    expect(getHeader(undefined, 'x-user-id')).toBeUndefined();
   });
 });
