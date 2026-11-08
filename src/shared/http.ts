@@ -1,5 +1,5 @@
 import { APIGatewayProxyEventHeaders } from 'aws-lambda';
-import { toHttpError } from './errors';
+import { ValidationError, toHttpError } from './errors';
 
 export interface HttpResponse {
   statusCode: number;
@@ -16,6 +16,15 @@ export function json(statusCode: number, payload: unknown): HttpResponse {
 export function errorResponse(err: unknown): HttpResponse {
   const { statusCode, body } = toHttpError(err);
   return json(statusCode, body);
+}
+
+export function parseJsonBody(body: string | null | undefined): unknown {
+  if (!body) throw new ValidationError('Request body is required');
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new ValidationError('Request body must be valid JSON');
+  }
 }
 
 export function getHeader(
