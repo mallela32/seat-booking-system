@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration --passWithNoTests",
+    "seed": "ts-node scripts/seed-event.ts",
     "cdk": "cdk",
     "synth": "cdk synth",
     "deploy": "cdk deploy",
