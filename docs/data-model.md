@@ -1,0 +1,32 @@
+# Data model
+
+Single DynamoDB table `SeatBooking`. Partition key `PK`, sort key `SK`. On-demand billing,
+point-in-time recovery enabled, streams enabled (`NEW_AND_OLD_IMAGES`), TTL attribute `ttl`
+(used from Phase 3 onward for idempotency-dedup records; nothing in the table expires yet).
+
+## Items
+
+| Entity | PK | SK | Attributes |
+|---|---|---|---|
+| Event | `EVENT#{eventId}` | `META` | `eventId`, `name`, `venue`, `startsAt`, `totalSeats` |
+| Seat | `EVENT#{eventId}` | `SEAT#{seatId}` | `eventId`, `seatId`, `status` (`AVAILABLE`\|`HELD`\|`BOOKED`), `holdId?`, `heldBy?`, `holdExpiresAt?`, `bookingId?`, `version` |
+| Hold | `HOLD#{holdId}` | `META` | `holdId`, `eventId`, `seatId`, `userId`, `status` (`ACTIVE`\|`CONFIRMING`\|`CONFIRMED`\|`EXPIRED`\|`RELEASED`\|`PAYMENT_FAILED`), `expiresAt`, `createdAt` |
+| Booking | `BOOKING#{bookingId}` | `META` | `bookingId`, `holdId`, `eventId`, `seatId`, `userId`, `paymentId`, `createdAt`, `GSI1PK`, `GSI1SK` |
+
+A separate table, `SeatBookingIdempotency`, backs the `Idempotency-Key` support on
+`POST .../hold` (see ADR 0002 and 0003 for why entities share one table but idempotency records
+don't: the idempotency table has its own TTL-driven lifecycle managed by AWS Lambda Powertools,
+unrelated to the domain data).
+
+## GSI1 — a user's bookings
+
+`GSI1PK = USER#{userId}`, `GSI1SK = BOOKING#{createdAt}`, set on Booking items only. Backs
+`GET /users/me/bookings` with a single `Query`, newest-first if read with `ScanIndexForward: false`
+(not yet needed since Phase 1 doesn't paginate).
+
+## Seat state transitions
+
+See ADR 0003 for the conditional-write details. In short: `AVAILABLE -> HELD`, `HELD -> BOOKED`,
+and `HELD -> AVAILABLE` (release/expire/payment-failed) are each a single conditional
+`TransactWriteItems` call across the Seat item and the related Hold/Booking item, so they succeed
+or fail together.
