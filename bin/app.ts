@@ -3,17 +3,26 @@ import { App } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack';
 import { BudgetStack } from '../lib/budget-stack';
 import { DataStack } from '../lib/data-stack';
+import { WorkflowStack } from '../lib/workflow-stack';
 
 const app = new App();
 const env = { region: 'ap-south-1' };
+const holdTtlSeconds = Number(app.node.tryGetContext('holdTtlSeconds')) || 300;
 
 const dataStack = new DataStack(app, 'DataStack', { env });
+
+const workflowStack = new WorkflowStack(app, 'WorkflowStack', {
+  env,
+  table: dataStack.table,
+  holdTtlSeconds,
+});
 
 new ApiStack(app, 'ApiStack', {
   env,
   table: dataStack.table,
   idempotencyTable: dataStack.idempotencyTable,
-  holdTtlSeconds: Number(app.node.tryGetContext('holdTtlSeconds')) || 300,
+  holdTtlSeconds,
+  stateMachine: workflowStack.stateMachine,
 });
 
 // Placeholder values are used until the owner supplies real ones via cdk context.

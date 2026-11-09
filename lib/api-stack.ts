@@ -4,12 +4,14 @@ import * as apigateway from 'aws-cdk-lib/aws-apigateway';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import { Runtime } from 'aws-cdk-lib/aws-lambda';
 import { NodejsFunction } from 'aws-cdk-lib/aws-lambda-nodejs';
+import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
 
 export interface ApiStackProps extends StackProps {
   table: dynamodb.Table;
   idempotencyTable: dynamodb.Table;
   holdTtlSeconds: number;
+  stateMachine: sfn.IStateMachine;
 }
 
 export class ApiStack extends Stack {
@@ -20,6 +22,7 @@ export class ApiStack extends Stack {
       TABLE_NAME: props.table.tableName,
       IDEMPOTENCY_TABLE_NAME: props.idempotencyTable.tableName,
       HOLD_TTL_SECONDS: String(props.holdTtlSeconds),
+      WORKFLOW_STATE_MACHINE_ARN: props.stateMachine.stateMachineArn,
     };
 
     const makeHandler = (id: string, entryFile: string): NodejsFunction => {
@@ -41,6 +44,12 @@ export class ApiStack extends Stack {
     const getHoldFn = makeHandler('GetHoldFunction', 'get-hold.ts');
     const getBookingFn = makeHandler('GetBookingFunction', 'get-booking.ts');
     const listUserBookingsFn = makeHandler('ListUserBookingsFunction', 'list-user-bookings.ts');
+    const confirmHoldFn = makeHandler('ConfirmHoldFunction', 'confirm-hold.ts');
+    const releaseHoldFn = makeHandler('ReleaseHoldFunction', 'release-hold.ts');
+
+    props.stateMachine.grantStartExecution(holdSeatFn);
+    props.stateMachine.grantTaskResponse(confirmHoldFn);
+    props.stateMachine.grantTaskResponse(releaseHoldFn);
 
     const api = new apigateway.RestApi(this, 'SeatBookingApi', {
       restApiName: 'seat-booking-api',
@@ -58,7 +67,10 @@ export class ApiStack extends Stack {
     seatById.addResource('hold').addMethod('POST', new apigateway.LambdaIntegration(holdSeatFn));
 
     const holds = api.root.addResource('holds');
-    holds.addResource('{holdId}').addMethod('GET', new apigateway.LambdaIntegration(getHoldFn));
+    const holdById = holds.addResource('{holdId}');
+    holdById.addMethod('GET', new apigateway.LambdaIntegration(getHoldFn));
+    holdById.addMethod('DELETE', new apigateway.LambdaIntegration(releaseHoldFn));
+    holdById.addResource('confirm').addMethod('POST', new apigateway.LambdaIntegration(confirmHoldFn));
 
     const bookings = api.root.addResource('bookings');
     bookings.addResource('{bookingId}').addMethod('GET', new apigateway.LambdaIntegration(getBookingFn));
