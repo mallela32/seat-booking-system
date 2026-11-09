@@ -10,7 +10,7 @@ point-in-time recovery enabled, streams enabled (`NEW_AND_OLD_IMAGES`), TTL attr
 |---|---|---|---|
 | Event | `EVENT#{eventId}` | `META` | `eventId`, `name`, `venue`, `startsAt`, `totalSeats` |
 | Seat | `EVENT#{eventId}` | `SEAT#{seatId}` | `eventId`, `seatId`, `status` (`AVAILABLE`\|`HELD`\|`BOOKED`), `holdId?`, `heldBy?`, `holdExpiresAt?`, `bookingId?`, `version` |
-| Hold | `HOLD#{holdId}` | `META` | `holdId`, `eventId`, `seatId`, `userId`, `status` (`ACTIVE`\|`CONFIRMING`\|`CONFIRMED`\|`EXPIRED`\|`RELEASED`\|`PAYMENT_FAILED`), `expiresAt`, `createdAt` |
+| Hold | `HOLD#{holdId}` | `META` | `holdId`, `eventId`, `seatId`, `userId`, `status` (`ACTIVE`\|`CONFIRMING`\|`CONFIRMED`\|`EXPIRED`\|`RELEASED`\|`PAYMENT_FAILED`), `expiresAt`, `createdAt`, `executionArn?`, `taskToken?` |
 | Booking | `BOOKING#{bookingId}` | `META` | `bookingId`, `holdId`, `eventId`, `seatId`, `userId`, `paymentId`, `createdAt`, `GSI1PK`, `GSI1SK` |
 
 A separate table, `SeatBookingIdempotency`, backs the `Idempotency-Key` support on
@@ -30,3 +30,11 @@ See ADR 0003 for the conditional-write details. In short: `AVAILABLE -> HELD`, `
 and `HELD -> AVAILABLE` (release/expire/payment-failed) are each a single conditional
 `TransactWriteItems` call across the Seat item and the related Hold/Booking item, so they succeed
 or fail together.
+
+## Hold status transitions (driven by the hold lifecycle workflow)
+
+`ACTIVE -> CONFIRMING` is a single conditional `Update` on the Hold item alone (condition:
+`status = ACTIVE`), done by `POST .../confirm` before it charges the mock payment. The remaining
+transitions (`-> CONFIRMED`, `-> EXPIRED`, `-> RELEASED`, `-> PAYMENT_FAILED`) happen as the
+second item in the same `TransactWriteItems` call as their corresponding seat transition above,
+driven by the Step Functions workflow described in `docs/architecture.md` and ADR 0004.

@@ -12,8 +12,9 @@ Error codes used so far: `VALIDATION_ERROR` (400), `UNAUTHORIZED` (401), `NOT_FO
 `x-user-id` is required on every endpoint below except `POST /events` and
 `GET /events/{eventId}/seats`. Missing it returns `401 UNAUTHORIZED`.
 
-This covers the endpoints implemented through Phase 1. `POST /holds/{holdId}/confirm` and
-`DELETE /holds/{holdId}` are part of the hold lifecycle workflow and land in Phase 2.
+Error codes added in Phase 2: `FORBIDDEN` (403, not the hold's owner), `HOLD_NOT_ACTIVE` (409,
+the hold isn't `ACTIVE` and isn't `EXPIRED` either), `HOLD_NOT_READY` (409, the hold's lifecycle
+workflow hasn't stored its task token yet — retry shortly).
 
 ## `POST /events`
 
@@ -72,6 +73,46 @@ expired) or booked.
 
 Requires `x-user-id`. Response `200`: the Hold item (see `docs/data-model.md`). `404 NOT_FOUND`
 if it doesn't exist.
+
+## `POST /holds/{holdId}/confirm`
+
+Requires `x-user-id`. Only the hold's owner may confirm it. Accepts an optional
+`Idempotency-Key` header, same semantics as the hold endpoint. Body:
+
+```json
+{ "paymentToken": "tok_ok" }
+```
+
+`paymentToken = "tok_fail"` simulates a declined payment; any other non-empty value succeeds.
+This endpoint signals the hold lifecycle workflow (confirm or decline) and returns before the
+workflow has necessarily finished — poll `GET /holds/{holdId}` for the final `CONFIRMED` or
+`PAYMENT_FAILED` status. Response `202`:
+
+```json
+{ "holdId": "h1", "status": "CONFIRMING", "statusUrl": "/holds/h1" }
+```
+
+`403 FORBIDDEN` if the caller isn't the hold's owner. `410 HOLD_EXPIRED` if the hold has already
+expired, or if it expires in the moment between the payment succeeding and the workflow being
+signalled (ADR 0006) — in that case the mock payment is refunded automatically. `409
+HOLD_NOT_ACTIVE` if the hold is in some other terminal state. `409 HOLD_NOT_READY` if the hold's
+workflow execution hasn't stored its task token yet (very briefly, right after the hold is
+created) — retry.
+
+## `DELETE /holds/{holdId}`
+
+Requires `x-user-id`. Only the hold's owner may release it. Signals the hold lifecycle workflow
+to release the seat; the seat transitions to `AVAILABLE` and the hold to `RELEASED`
+asynchronously — poll `GET /holds/{holdId}` to confirm. Calling it again on an already-released
+hold is a no-op. Response `200`:
+
+```json
+{ "holdId": "h1", "status": "ACTIVE" }
+```
+
+`403 FORBIDDEN` if the caller isn't the hold's owner. `409 HOLD_NOT_ACTIVE` if the hold is
+already confirmed or expired. `409 HOLD_NOT_READY` if the hold's workflow execution hasn't stored
+its task token yet — retry.
 
 ## `GET /bookings/{bookingId}`
 
