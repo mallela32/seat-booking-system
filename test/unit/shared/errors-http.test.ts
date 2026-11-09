@@ -2,6 +2,8 @@ import { z } from 'zod';
 import {
   ForbiddenError,
   HoldExpiredError,
+  HoldNotActiveError,
+  HoldNotReadyError,
   NotFoundError,
   SeatUnavailableError,
   UnauthorizedError,
@@ -18,6 +20,8 @@ describe('toHttpError', () => {
     [new NotFoundError('x'), 404, 'NOT_FOUND'],
     [new SeatUnavailableError('A12'), 409, 'SEAT_UNAVAILABLE'],
     [new HoldExpiredError(), 410, 'HOLD_EXPIRED'],
+    [new HoldNotActiveError('h1'), 409, 'HOLD_NOT_ACTIVE'],
+    [new HoldNotReadyError('h1'), 409, 'HOLD_NOT_READY'],
   ])('maps %p', (err, status, code) => {
     const r = toHttpError(err);
     expect(r.statusCode).toBe(status);

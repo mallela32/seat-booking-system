@@ -41,6 +41,16 @@ export class HoldExpiredError extends AppError {
     super(410, 'HOLD_EXPIRED', message);
   }
 }
+export class HoldNotActiveError extends AppError {
+  constructor(holdId: string) {
+    super(409, 'HOLD_NOT_ACTIVE', `Hold ${holdId} is not active`);
+  }
+}
+export class HoldNotReadyError extends AppError {
+  constructor(holdId: string) {
+    super(409, 'HOLD_NOT_READY', `Hold ${holdId} is not ready yet, retry shortly`);
+  }
+}
 
 export interface ErrorBody {
   error: { code: string; message: string };
