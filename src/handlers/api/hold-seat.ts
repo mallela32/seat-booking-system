@@ -3,6 +3,8 @@ import type { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { z } from 'zod';
 import { IdempotencyConfig, makeIdempotent } from '@aws-lambda-powertools/idempotency';
 import { DynamoDBPersistenceLayer } from '@aws-lambda-powertools/idempotency/dynamodb';
+import { ExecutionAlreadyExists, StartExecutionCommand } from '@aws-sdk/client-sfn';
+import { sfnClient } from '../../clients/sfn-client';
 import { getUserId } from '../../shared/auth';
 import { loadConfig } from '../../shared/config';
 import { NotFoundError } from '../../shared/errors';
@@ -23,16 +25,44 @@ interface HoldRequest {
   userId: string;
 }
 
+/**
+ * Starts the hold lifecycle workflow for a hold. A failure here is logged, not thrown: the
+ * seat is already held in DynamoDB, and lazy expiry (ADR 0005) still protects it even if the
+ * workflow never starts, so the API stays available rather than failing the whole request.
+ */
+async function startHoldWorkflow(hold: HoldEntity): Promise<void> {
+  if (!config.workflowStateMachineArn) return;
+  try {
+    await sfnClient.send(
+      new StartExecutionCommand({
+        stateMachineArn: config.workflowStateMachineArn,
+        name: hold.holdId,
+        input: JSON.stringify({
+          holdId: hold.holdId,
+          eventId: hold.eventId,
+          seatId: hold.seatId,
+          userId: hold.userId,
+        }),
+      }),
+    );
+  } catch (err) {
+    if (err instanceof ExecutionAlreadyExists) return;
+    console.error('Failed to start hold lifecycle workflow', err);
+  }
+}
+
 export async function doHold(input: HoldRequest): Promise<HoldEntity> {
   const seat = await seatsRepository.getSeat(input.eventId, input.seatId);
   if (!seat) throw new NotFoundError(`Seat ${input.seatId} not found`);
-  return seatsRepository.holdSeat({
+  const hold = await seatsRepository.holdSeat({
     eventId: input.eventId,
     seatId: input.seatId,
     userId: input.userId,
     holdId: randomUUID(),
     holdTtlSeconds: config.holdTtlSeconds,
   });
+  await startHoldWorkflow(hold);
+  return hold;
 }
 
 const holdIdempotently = makeIdempotent(doHold, {
