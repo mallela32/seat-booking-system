@@ -4,6 +4,7 @@ export interface Config {
   idempotencyTableName: string;
   kafkaTopic: string;
   kafkaBrokers: string[];
+  workflowStateMachineArn?: string;
 }
 
 type Env = Record<string, string | undefined>;
@@ -31,5 +32,6 @@ export function loadConfig(env: Env = process.env): Config {
       .split(',')
       .map((b) => b.trim())
       .filter(Boolean),
+    workflowStateMachineArn: env.WORKFLOW_STATE_MACHINE_ARN,
   };
 }
