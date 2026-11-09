@@ -1,3 +1,4 @@
+import { ConditionExpression } from './conditions';
 import { SeatEntity } from './types';
 
 /**
@@ -14,11 +15,6 @@ export function isSeatAvailableForHold(seat: Pick<SeatEntity, 'status' | 'holdEx
 
 export function isHeldByHold(seat: Pick<SeatEntity, 'status' | 'holdId'>, holdId: string): boolean {
   return seat.status === 'HELD' && seat.holdId === holdId;
-}
-
-export interface ConditionExpression {
-  expression: string;
-  values: Record<string, unknown>;
 }
 
 /** Condition for AVAILABLE -> HELD, including the lazy-expiry case. */
