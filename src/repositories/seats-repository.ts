@@ -163,9 +163,13 @@ export class SeatsRepository {
           Update: {
             TableName: this.tableName,
             Key: holdKey(input.holdId),
-            UpdateExpression: 'SET #status = :confirmed',
+            UpdateExpression: 'SET #status = :confirmed, bookingId = :bookingId, paymentId = :paymentId',
             ExpressionAttributeNames: { '#status': 'status' },
-            ExpressionAttributeValues: { ':confirmed': 'CONFIRMED' },
+            ExpressionAttributeValues: {
+              ':confirmed': 'CONFIRMED',
+              ':bookingId': input.bookingId,
+              ':paymentId': input.paymentId,
+            },
           },
         },
       ],

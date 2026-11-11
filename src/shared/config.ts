@@ -4,6 +4,8 @@ export interface Config {
   idempotencyTableName: string;
   kafkaTopic: string;
   kafkaBrokers: string[];
+  kafkaAuthMode: 'IAM' | 'NONE';
+  awsRegion: string;
   workflowStateMachineArn?: string;
 }
 
@@ -32,6 +34,8 @@ export function loadConfig(env: Env = process.env): Config {
       .split(',')
       .map((b) => b.trim())
       .filter(Boolean),
+    kafkaAuthMode: env.KAFKA_AUTH_MODE === 'IAM' ? 'IAM' : 'NONE',
+    awsRegion: env.AWS_REGION ?? 'ap-south-1',
     workflowStateMachineArn: env.WORKFLOW_STATE_MACHINE_ARN,
   };
 }

@@ -2,7 +2,8 @@
 
 Single DynamoDB table `SeatBooking`. Partition key `PK`, sort key `SK`. On-demand billing,
 point-in-time recovery enabled, streams enabled (`NEW_AND_OLD_IMAGES`), TTL attribute `ttl`
-(used from Phase 3 onward for idempotency-dedup records; nothing in the table expires yet).
+(used by Processed event items below, which the Kafka consumer writes to deduplicate at-least-once
+delivery; see ADR 0009).
 
 ## Items
 
@@ -10,8 +11,9 @@ point-in-time recovery enabled, streams enabled (`NEW_AND_OLD_IMAGES`), TTL attr
 |---|---|---|---|
 | Event | `EVENT#{eventId}` | `META` | `eventId`, `name`, `venue`, `startsAt`, `totalSeats` |
 | Seat | `EVENT#{eventId}` | `SEAT#{seatId}` | `eventId`, `seatId`, `status` (`AVAILABLE`\|`HELD`\|`BOOKED`), `holdId?`, `heldBy?`, `holdExpiresAt?`, `bookingId?`, `version` |
-| Hold | `HOLD#{holdId}` | `META` | `holdId`, `eventId`, `seatId`, `userId`, `status` (`ACTIVE`\|`CONFIRMING`\|`CONFIRMED`\|`EXPIRED`\|`RELEASED`\|`PAYMENT_FAILED`), `expiresAt`, `createdAt`, `executionArn?`, `taskToken?` |
+| Hold | `HOLD#{holdId}` | `META` | `holdId`, `eventId`, `seatId`, `userId`, `status` (`ACTIVE`\|`CONFIRMING`\|`CONFIRMED`\|`EXPIRED`\|`RELEASED`\|`PAYMENT_FAILED`), `expiresAt`, `createdAt`, `executionArn?`, `taskToken?`, `bookingId?`, `paymentId?` |
 | Booking | `BOOKING#{bookingId}` | `META` | `bookingId`, `holdId`, `eventId`, `seatId`, `userId`, `paymentId`, `createdAt`, `GSI1PK`, `GSI1SK` |
+| Processed event (consumer dedup) | `PROCESSED#{eventId}` | `META` | `processedAt`, `ttl` (7 days) |
 
 A separate table, `SeatBookingIdempotency`, backs the `Idempotency-Key` support on
 `POST .../hold` (see ADR 0002 and 0003 for why entities share one table but idempotency records
@@ -37,4 +39,7 @@ or fail together.
 `status = ACTIVE`), done by `POST .../confirm` before it charges the mock payment. The remaining
 transitions (`-> CONFIRMED`, `-> EXPIRED`, `-> RELEASED`, `-> PAYMENT_FAILED`) happen as the
 second item in the same `TransactWriteItems` call as their corresponding seat transition above,
-driven by the Step Functions workflow described in `docs/architecture.md` and ADR 0004.
+driven by the Step Functions workflow described in `docs/architecture.md` and ADR 0004. The
+`-> CONFIRMED` transition also stamps `bookingId`/`paymentId` onto the Hold item, so the
+`EventPublisher` Lambda (ADR 0007) can build a complete `BookingConfirmed` event straight from
+the stream record, without a second read.

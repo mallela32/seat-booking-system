@@ -3,6 +3,7 @@ import { App } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack';
 import { BudgetStack } from '../lib/budget-stack';
 import { DataStack } from '../lib/data-stack';
+import { StreamingStack } from '../lib/streaming-stack';
 import { WorkflowStack } from '../lib/workflow-stack';
 
 const app = new App();
@@ -23,6 +24,14 @@ new ApiStack(app, 'ApiStack', {
   idempotencyTable: dataStack.idempotencyTable,
   holdTtlSeconds,
   stateMachine: workflowStack.stateMachine,
+});
+
+// Not deployed by default — see the TODO in lib/streaming-stack.ts. `cdk deploy StreamingStack`
+// deploys it on its own, independent of the always-on stacks above.
+new StreamingStack(app, 'StreamingStack', {
+  env,
+  table: dataStack.table,
+  kafkaTopic: String(app.node.tryGetContext('kafkaTopic') ?? 'booking-events'),
 });
 
 // Placeholder values are used until the owner supplies real ones via cdk context.

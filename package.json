@@ -14,6 +14,8 @@
     "test": "jest --selectProjects unit",
     "test:integration": "jest --selectProjects integration --passWithNoTests",
     "seed": "ts-node scripts/seed-event.ts",
+    "kafka:topic": "ts-node scripts/create-topic.ts",
+    "replay-dlq": "ts-node scripts/replay-dlq.ts",
     "cdk": "cdk",
     "synth": "cdk synth",
     "deploy": "cdk deploy",
@@ -44,8 +46,11 @@
     "@aws-lambda-powertools/logger": "^2.36.0",
     "@aws-sdk/client-dynamodb": "^3.1164.0",
     "@aws-sdk/client-sfn": "^3.1164.0",
+    "@aws-sdk/client-sqs": "^3.1166.0",
     "@aws-sdk/lib-dynamodb": "^3.1164.0",
     "@aws-sdk/util-dynamodb": "^3.996.9",
+    "aws-msk-iam-sasl-signer-js": "^1.0.3",
+    "kafkajs": "^2.2.4",
     "uuid": "^14.0.3",
     "zod": "^4.6.7"
   }

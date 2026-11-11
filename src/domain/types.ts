@@ -37,6 +37,8 @@ export interface HoldEntity {
   createdAt: string;
   executionArn?: string;
   taskToken?: string;
+  bookingId?: string;
+  paymentId?: string;
 }
 
 export interface BookingEntity {

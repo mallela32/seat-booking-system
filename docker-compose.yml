@@ -4,3 +4,25 @@ services:
     ports:
       - '8010:8000'
     command: ['-jar', 'DynamoDBLocal.jar', '-sharedDb', '-inMemory']
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --mode dev-container
+      - --smp 1
+      - --default-log-level=info
+    ports:
+      - '19092:19092'
+
+  redpanda-console:
+    image: docker.redpanda.com/redpandadata/console:latest
+    environment:
+      KAFKA_BROKERS: redpanda:9092
+    ports:
+      - '8080:8080'
+    depends_on:
+      - redpanda

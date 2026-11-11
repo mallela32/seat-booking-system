@@ -18,10 +18,20 @@ Step Functions (HoldLifecycle, Standard)
    ├─► ConfirmBooking Lambda   (payment succeeded)
    ├─► ExpireHold Lambda       (States.Timeout — hold TTL elapsed)
    └─► ReleaseHold Lambda      (user released, or payment declined)
+
+DynamoDB Streams (Hold item changes)
+   │
+   ▼
+EventPublisher Lambda ──────────────► Kafka topic: booking-events
+                                            │
+                                            ▼
+                                  NotificationConsumer Lambda
+                                       (idempotent; logs a line per notification)
 ```
 
-Kafka, the event publisher/consumer and the streaming stack (section 8 of the plan) are Phase 3
-and not built yet.
+`StreamingStack` (VPC, MSK, the publisher/consumer Lambdas and their event source mappings) is
+defined but not deployed — see the TODO at the top of `lib/streaming-stack.ts`. Locally, the same
+publisher/consumer code runs against Redpanda via `docker-compose.yml`.
 
 ## Request flows
 
@@ -65,6 +75,20 @@ and not built yet.
 Functions resumes the execution itself with `States.Timeout`, which routes to `ExpireHold` —
 no polling Lambda is needed to notice an idle hold.
 
+### Publishing and consuming domain events
+
+1. Every Hold item write above lands in the `SeatBooking` table's DynamoDB Stream.
+   `EventPublisher` maps the ones that matter (`src/events/map-hold-change.ts`) to a domain
+   event — `SeatHeld`, `BookingConfirmed`, `HoldExpired`, `HoldReleased`, or `PaymentFailed` —
+   and publishes it to the `booking-events` Kafka topic, keyed by `{showId}#{seatId}` (ADR 0008).
+   Nothing calls Kafka directly from the API or workflow Lambdas (ADR 0007).
+2. `NotificationConsumer` reads from that topic (via a Kafka event source mapping on AWS, or a
+   plain `kafkajs` consumer in `test/integration/*.test.ts` locally) and "sends" a notification by
+   writing a structured log line, after a conditional put of `PROCESSED#{eventId}` to deduplicate
+   at-least-once delivery (ADR 0009).
+3. A batch either source Lambda can't process after retrying goes to its own SQS queue (ADR
+   0010), replayable with `scripts/replay-dlq.ts`.
+
 ## Key design decisions
 
 See the ADRs for the reasoning behind each of these:
@@ -74,3 +98,7 @@ See the ADRs for the reasoning behind each of these:
 - Step Functions Standard with the task-token callback pattern (ADR 0004).
 - Lazy expiry kept as defense in depth, independent of the workflow (ADR 0005).
 - The payment-succeeded-but-timed-out race (ADR 0006).
+- DynamoDB Streams as the transactional outbox (ADR 0007).
+- Kafka message key choice (ADR 0008).
+- At-least-once delivery with idempotent consumers (ADR 0009).
+- SQS as the on-failure destination for both event sources (ADR 0010).
