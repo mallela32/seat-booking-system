@@ -54,4 +54,9 @@ describe('HoldsRepository', () => {
     );
     await expect(repo.setConfirming('h1')).rejects.toThrow(HoldNotActiveError);
   });
+
+  it('propagates non-condition errors unchanged', async () => {
+    ddbMock.on(UpdateCommand).rejects(new Error('boom'));
+    await expect(repo.setConfirming('h1')).rejects.toThrow('boom');
+  });
 });

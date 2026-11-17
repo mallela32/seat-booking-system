@@ -3,6 +3,7 @@ import { App } from 'aws-cdk-lib';
 import { ApiStack } from '../lib/api-stack';
 import { BudgetStack } from '../lib/budget-stack';
 import { DataStack } from '../lib/data-stack';
+import { GithubOidcStack } from '../lib/github-oidc-stack';
 import { StreamingStack } from '../lib/streaming-stack';
 import { WorkflowStack } from '../lib/workflow-stack';
 
@@ -42,4 +43,13 @@ new BudgetStack(app, 'BudgetStack', {
   env,
   monthlyLimitUsd: Number.isFinite(limit) ? limit : 1,
   alertEmail: email.includes('@') ? email : 'placeholder@example.com',
+});
+
+// One-time, owner-run setup — see the comment in lib/github-oidc-stack.ts. Never deployed by
+// CI; deploy once by hand, then put the DeployRole's ARN into the AWS_DEPLOY_ROLE_ARN Actions
+// variable so .github/workflows/deploy-dev.yml can assume it.
+new GithubOidcStack(app, 'GithubOidcStack', {
+  env,
+  githubRepo: String(app.node.tryGetContext('githubRepo') ?? 'mallela32/seat-booking-system'),
+  githubEnvironment: String(app.node.tryGetContext('githubEnvironment') ?? 'dev'),
 });

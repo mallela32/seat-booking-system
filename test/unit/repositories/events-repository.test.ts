@@ -51,4 +51,9 @@ describe('EventsRepository', () => {
     const seats = await repo.listSeats('e1');
     expect(seats).toHaveLength(2);
   });
+
+  it('returns an empty array when an event has no seats', async () => {
+    ddbMock.on(QueryCommand).resolves({});
+    expect(await repo.listSeats('e1')).toEqual([]);
+  });
 });

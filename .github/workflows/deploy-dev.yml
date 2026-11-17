@@ -1,0 +1,37 @@
+name: Deploy to dev
+
+# Manual only — no AWS deploy ever happens on a push or PR by itself. See docs/ci-cd.md for the
+# one-time setup this workflow needs (the GitHub OIDC role from lib/github-oidc-stack.ts) before
+# it can run. Deploys only the always-on stacks: StreamingStack needs its own separate,
+# cost-approved deploy and is deliberately left out here (see lib/streaming-stack.ts).
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:coverage
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      - run: npx cdk deploy DataStack WorkflowStack ApiStack BudgetStack --require-approval never

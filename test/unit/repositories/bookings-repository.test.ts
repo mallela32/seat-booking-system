@@ -21,4 +21,9 @@ describe('BookingsRepository', () => {
     const calls = ddbMock.commandCalls(QueryCommand);
     expect(calls[0]?.args[0].input.IndexName).toBe('GSI1');
   });
+
+  it('returns an empty array when the user has no bookings', async () => {
+    ddbMock.on(QueryCommand).resolves({});
+    expect(await repo.listBookingsByUser('u1')).toEqual([]);
+  });
 });

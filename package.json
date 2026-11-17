@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
     "test": "jest --selectProjects unit",
+    "test:coverage": "jest --selectProjects unit --coverage",
     "test:integration": "jest --selectProjects integration --passWithNoTests",
     "seed": "ts-node scripts/seed-event.ts",
     "kafka:topic": "ts-node scripts/create-topic.ts",
